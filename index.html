@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Location Camera</title>
+<style>
+  body{margin:0;padding:16px;background:#111;color:#fff;font-family:system-ui,sans-serif;text-align:center}
+  video,canvas{width:100%;max-width:480px;border-radius:12px}
+  video{transform:scaleX(-1)}
+  button{font-size:18px;padding:14px 22px;margin:6px;border:0;border-radius:10px;background:#2563eb;color:#fff}
+  button:disabled{opacity:.4}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h2>Live Location Camera</h2>
+<p id="status">Start dabaiye, phir camera aur location allow karein.</p>
+<video id="video" autoplay playsinline muted hidden></video>
+<canvas id="canvas" hidden></canvas>
+<div>
+  <button id="start">Start</button>
+  <button id="shot" hidden disabled>Photo lein</button>
+  <button id="retake" hidden>Retake</button>
+  <button id="save" hidden>Save</button>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas'), status = $('status');
+let pos = null, address = '', lastLookup = 0;
+
+$('start').onclick = async () => {
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1920 }, height: { ideal: 1440 } }
+    });
+  } catch (e) {
+    status.textContent = 'Camera nahi khula. Permission aur https link check karein.';
+    return;
+  }
+  video.hidden = false;
+  $('start').hidden = true;
+  $('shot').hidden = false;
+  status.textContent = 'Location li ja rahi hai...';
+  navigator.geolocation.watchPosition(onLocation, () => {
+    pos = null;
+    $('shot').disabled = true;
+    status.textContent = 'Location nahi mili. GPS on karke permission dein.';
+  }, { enableHighAccuracy: true, maximumAge: 0 });
+};
+
+async function onLocation(p) {
+  pos = p;
+  $('shot').disabled = false;
+  status.textContent = 'Location ready (accuracy ' + Math.round(p.coords.accuracy) + ' m)';
+  if (Date.now() - lastLookup < 15000) return;
+  lastLookup = Date.now();
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' +
+      p.coords.latitude + '&lon=' + p.coords.longitude);
+    address = (await r.json()).display_name || '';
+  } catch (e) { address = ''; }
+}
+
+function wrap(ctx, text, maxWidth) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const next = line ? line + ' ' + word : word;
+    if (ctx.measureText(next).width > maxWidth && line) { lines.push(line); line = word; }
+    else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+$('shot').onclick = () => {
+  if (!pos || !video.videoWidth) return;
+  if (Date.now() - pos.timestamp > 120000) {
+    status.textContent = 'Location purani hai. Page reload karein.';
+    return;
+  }
+  const w = canvas.width = video.videoWidth, h = canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0, 0, w, h);
+
+  const size = Math.round(Math.min(w, h) / 30), pad = size;
+  ctx.font = size + 'px system-ui, sans-serif';
+  const lines = [
+    ...(address ? wrap(ctx, address, w - pad * 2) : []),
+    'Lat ' + pos.coords.latitude.toFixed(6) + '  Long ' + pos.coords.longitude.toFixed(6),
+    new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'medium' }),
+    'Address: OpenStreetMap'
+  ];
+  const box = lines.length * size * 1.35 + pad * 2;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(0, h - box, w, box);
+  ctx.fillStyle = '#fff';
+  ctx.textBaseline = 'top';
+  lines.forEach((t, i) => ctx.fillText(t, pad, h - box + pad + i * size * 1.35));
+  show(true);
+};
+
+function show(taken) {
+  video.hidden = taken;
+  canvas.hidden = !taken;
+  $('shot').hidden = taken;
+  $('retake').hidden = $('save').hidden = !taken;
+}
+
+$('retake').onclick = () => show(false);
+
+$('save').onclick = () => {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/jpeg', 0.95);
+  a.download = 'photo-' + Date.now() + '.jpg';
+  a.click();
+};
+</script>
+</body>
+</html>
