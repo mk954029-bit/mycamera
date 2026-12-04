@@ -18,6 +18,14 @@
 <p id="status">Start dabaiye, phir camera aur location allow karein.</p>
 <video id="video" autoplay playsinline muted hidden></video>
 <canvas id="canvas" hidden></canvas>
+<div id="tools" hidden>
+  <button data-f="none">Normal</button>
+  <button data-f="brightness(1.2)">Bright</button>
+  <button data-f="contrast(1.2) saturate(1.15)">Clear</button>
+  <button data-f="sepia(.25) saturate(1.2)">Warm</button>
+  <button data-f="grayscale(1)">B&amp;W</button>
+  <button id="flip">Flip</button>
+</div>
 <div>
   <button id="start">Start</button>
   <button id="shot" hidden disabled>Photo lein</button>
@@ -28,6 +36,8 @@
 const $ = id => document.getElementById(id);
 const video = $('video'), canvas = $('canvas'), status = $('status');
 let pos = null, address = '', lastLookup = 0;
+const raw = document.createElement('canvas');
+let filter = 'none', mirrored = true, stamp = [];
 
 $('start').onclick = async () => {
   try {
@@ -82,8 +92,9 @@ $('shot').onclick = () => {
   }
   const w = canvas.width = video.videoWidth, h = canvas.height = video.videoHeight;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(video, 0, 0, w, h);
-
+  raw.width = w;
+  raw.height = h;
+  raw.getContext('2d').drawImage(video, 0, 0, w, h);
   const size = Math.round(Math.min(w, h) / 30), pad = size;
   ctx.font = size + 'px system-ui, sans-serif';
   const lines = [
@@ -92,20 +103,42 @@ $('shot').onclick = () => {
     new Date().toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'medium' }),
     'Address: OpenStreetMap'
   ];
+  stamp = lines;
+  filter = 'none';
+  mirrored = true;
+  render();
+  show(true);
+};
+
+function render() {
+  const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
+  ctx.save();
+  if (mirrored) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+  ctx.filter = filter;
+  ctx.drawImage(raw, 0, 0);
+  ctx.restore();
+
+  const size = Math.round(Math.min(w, h) / 30), pad = size, lines = stamp;
+  ctx.font = size + 'px system-ui, sans-serif';
   const box = lines.length * size * 1.35 + pad * 2;
   ctx.fillStyle = 'rgba(0,0,0,.6)';
   ctx.fillRect(0, h - box, w, box);
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'top';
   lines.forEach((t, i) => ctx.fillText(t, pad, h - box + pad + i * size * 1.35));
-  show(true);
-};
+}
+
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
+  filter = b.dataset.f;
+  render();
+});
+$('flip').onclick = () => { mirrored = !mirrored; render(); };
 
 function show(taken) {
   video.hidden = taken;
   canvas.hidden = !taken;
   $('shot').hidden = taken;
-  $('retake').hidden = $('save').hidden = !taken;
+  $('retake').hidden = $('save').hidden = $('tools').hidden = !taken;
 }
 
 $('retake').onclick = () => show(false);
