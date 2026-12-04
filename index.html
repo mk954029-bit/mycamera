@@ -6,10 +6,13 @@
 <title>Live Location Camera</title>
 <style>
   body{margin:0;padding:16px;background:#111;color:#fff;font-family:system-ui,sans-serif;text-align:center}
-  video,canvas{width:100%;max-width:480px;border-radius:12px}
+  video,canvas{display:block;margin:0 auto;max-width:100%;max-height:50vh;border-radius:12px}
   video{transform:scaleX(-1)}
-  button{font-size:18px;padding:14px 22px;margin:6px;border:0;border-radius:10px;background:#2563eb;color:#fff}
+  button{font-size:16px;padding:11px 16px;margin:4px;border:0;border-radius:10px;background:#2563eb;color:#fff}
   button:disabled{opacity:.4}
+  #tools{display:flex;overflow-x:auto;max-width:480px;margin:6px auto}
+  #tools button{flex:none}
+  #tools button.on{background:#16a34a}
   [hidden]{display:none!important}
 </style>
 </head>
@@ -19,12 +22,21 @@
 <video id="video" autoplay playsinline muted hidden></video>
 <canvas id="canvas" hidden></canvas>
 <div id="tools" hidden>
+
   <button data-f="none">Normal</button>
   <button data-f="brightness(1.2)">Bright</button>
   <button data-f="contrast(1.2) saturate(1.15)">Clear</button>
   <button data-f="sepia(.25) saturate(1.2)">Warm</button>
   <button data-f="grayscale(1)">B&amp;W</button>
-  <button id="flip">Flip</button>
+  <button data-f="brightness(1.15) contrast(1.1) saturate(1.3)">Vivid</button>
+  <button data-f="brightness(1.1) saturate(.9) hue-rotate(10deg)">Cool</button>
+  <button data-f="brightness(1.15) contrast(.9)">Soft</button>
+  <button data-f="sepia(.8)">Vintage</button>
+  <button data-f="brightness(1.3) contrast(1.05)">Light</button>
+  <button data-f="contrast(1.4)">Sharp tone</button>
+  <button data-f="saturate(1.7)">Colorful</button>
+  <button data-f="grayscale(1) contrast(1.4)">Noir</button>
+  <button id="flip" hidden>Flip</button>
 </div>
 <div>
   <button id="start">Start</button>
@@ -51,6 +63,7 @@ $('start').onclick = async () => {
   video.hidden = false;
   $('start').hidden = true;
   $('shot').hidden = false;
+  $('tools').hidden = false;
   status.textContent = 'Location li ja rahi hai...';
   navigator.geolocation.watchPosition(onLocation, () => {
     pos = null;
@@ -104,7 +117,6 @@ $('shot').onclick = () => {
     'Address: OpenStreetMap'
   ];
   stamp = lines;
-  filter = 'none';
   mirrored = true;
   render();
   show(true);
@@ -130,7 +142,9 @@ function render() {
 
 document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => {
   filter = b.dataset.f;
-  render();
+  video.style.filter = filter;
+  document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b));
+  if (!canvas.hidden) render();
 });
 $('flip').onclick = () => { mirrored = !mirrored; render(); };
 
@@ -138,7 +152,7 @@ function show(taken) {
   video.hidden = taken;
   canvas.hidden = !taken;
   $('shot').hidden = taken;
-  $('retake').hidden = $('save').hidden = $('tools').hidden = !taken;
+  $('retake').hidden = $('save').hidden = $('flip').hidden = !taken;
 }
 
 $('retake').onclick = () => show(false);
